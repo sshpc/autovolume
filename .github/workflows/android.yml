@@ -24,8 +24,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install required Android SDK packages
+        # GitHub 托管 runner 预装 Android SDK，这里显式安装项目所需的
+        # platform/build-tools，避免依赖第三方 setup 动作（易因网络/许可失败）。
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.1.0"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
