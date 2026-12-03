@@ -88,18 +88,26 @@ class AudioAnalyzer(private val context: Context) {
 
     // ==================== 配置更新 ====================
 
+    /**
+     * 更新配置。
+     *
+     * 只有采样率变化才需要重建 AudioRecord；平滑系数和噪声阈值在计算时
+     * 实时读取 currentSettings，无需重启。避免在控制循环 collectLatest 中
+     * 反复 stop()/start() 导致录音机被频繁重建（"抽风" 的根因之一）。
+     */
     fun updateSettings(settings: AppSettings) {
-        val needRestart = currentSettings.sampleRate != settings.sampleRate ||
-                currentSettings.smoothingFactor != settings.smoothingFactor ||
-                currentSettings.noiseThreshold != settings.noiseThreshold
-
+        val needRestart = currentSettings.sampleRate != settings.sampleRate
         currentSettings = settings
 
         if (needRestart && analysisJob?.isActive == true) {
+            val scope = activeScope
             stop()
-            start()
+            if (scope != null) start(scope)
         }
     }
+
+    /** 记录 start() 使用的 scope，供 updateSettings 重启时使用 */
+    private var activeScope: CoroutineScope? = null
 
     // ==================== 启动/停止 ====================
 
@@ -108,6 +116,7 @@ class AudioAnalyzer(private val context: Context) {
             Log.w(TAG, "AudioAnalyzer 已经在运行")
             return
         }
+        activeScope = scope
 
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) {
@@ -226,9 +235,11 @@ class AudioAnalyzer(private val context: Context) {
                         consecutiveErrors = 0 // 重置错误计数
                         val rms = calculateRms(buffer, bytesRead)
                         val rawDb = rmsToDecibels(rms)
+                        // 先计算稳定性（基于上一次的原始值），再更新，确保自适应采样生效
+                        val isStable = isEnvironmentStable(rawDb)
+                        lastRawDb = rawDb
                         smoothedDb = smooth(smoothedDb, rawDb)
 
-                        val isStable = isEnvironmentStable(rawDb)
                         updateAdaptiveState(isStable)
 
                         _detectionResult.value = DetectionResult(

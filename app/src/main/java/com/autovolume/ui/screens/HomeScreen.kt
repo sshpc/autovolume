@@ -42,7 +42,7 @@ fun HomeScreen(
     headsetType: HeadsetDetector.HeadsetType,
     profileNames: List<String>,
     currentProfileName: String,
-    onToggleService: () -> Unit,
+    onToggleService: (Boolean) -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onRunModeChange: (RunMode) -> Unit,
     onMinVolumeChange: (Int) -> Unit,
@@ -171,8 +171,11 @@ fun HomeScreen(
                 Switch(
                     checked = settings.isEnabled,
                     onCheckedChange = { enabled ->
+                        // 先启动/停止服务（内部读取最新设置判断意图），再持久化开关状态。
+                        // 原顺序先写开关再启动服务，ViewModel 中 isServiceRunning 是异步状态，
+                        // 快速连点会出现"开关开着但服务没启动"的错乱。
+                        onToggleService(enabled)
                         onToggleEnabled(enabled)
-                        onToggleService()
                     }
                 )
             }

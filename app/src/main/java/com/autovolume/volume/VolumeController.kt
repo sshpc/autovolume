@@ -122,22 +122,24 @@ class VolumeController(private val context: Context) {
 
         // 步骤6：记录调节事件
         if (newPercent != currentVolumePercent) {
-            recordAdjustment(currentVolumePercent, newPercent, dbLevel)
+            val previousPercent = currentVolumePercent
+            recordAdjustment(previousPercent, newPercent, dbLevel)
             currentVolumePercent = newPercent
             lastAdjustmentTime = now
 
-            Log.d(TAG, "音量调节: ${currentVolumePercent - actualStep}% → $newPercent% " +
+            Log.d(TAG, "音量调节: $previousPercent% → $newPercent% " +
                     "(环境 ${dbLevel}dB, 目标 $mappedPercent%)")
         }
     }
 
     /**
-     * 获取当前音量百分比
+     * 获取控制器当前跟踪的音量百分比（不重新从系统读取）。
+     *
+     * 之前每次调用都从 AudioManager 重新读取，而系统音量可能被用户或其他
+     * 应用随时改变，导致步进计算基准不断被重置、音量来回跳动（"抽风"）。
+     * 如需同步系统实际音量，请显式调用 refreshCurrentVolume()。
      */
-    fun getCurrentVolumePercent(): Int {
-        refreshCurrentVolume()
-        return currentVolumePercent
-    }
+    fun getCurrentVolumePercent(): Int = currentVolumePercent
 
     /**
      * 获取最大音量级别（系统定义）

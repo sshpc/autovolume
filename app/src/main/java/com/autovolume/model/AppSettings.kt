@@ -262,5 +262,30 @@ data class AppSettings(
          * 根据运行模式获取检测间隔
          */
         fun getIntervalForMode(mode: RunMode): Long = mode.intervalMs
+
+        /**
+         * 获取运行模式对应的推荐预设配置。
+         *
+         * 注：实际运行时 SettingsDataStore.updateRunMode 只修改检测间隔，
+         * 该方法提供完整的历史预设参数，供测试/外部调用使用。
+         */
+        fun getPresetForMode(mode: RunMode): AppSettings = when (mode) {
+            RunMode.POWER_SAVE -> AppSettings(
+                runMode = mode,
+                sampleRate = 16000,
+                detectionIntervalMs = 3000L
+            )
+            RunMode.BALANCED -> AppSettings(
+                runMode = mode,
+                sampleRate = 22050,
+                detectionIntervalMs = 1000L
+            )
+            RunMode.HIGH_RESPONSE -> AppSettings(
+                runMode = mode,
+                sampleRate = 44100,
+                detectionIntervalMs = 500L
+            )
+            RunMode.CUSTOM -> AppSettings(runMode = mode)
+        }
     }
 }

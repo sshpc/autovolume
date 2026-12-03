@@ -22,13 +22,18 @@ android {
         }
     }
 
-    // 签名配置
+    // 签名配置：优先使用环境变量/CI Secrets，否则使用本地 release.keystore。
+    // 若两者都没有，release 构建回退到 debug 签名，保证 CI 在缺少密钥时仍能打包。
+    val releaseKeystorePath = System.getenv("KEYSTORE_FILE") ?: "../release.keystore"
+    val releaseKeystoreFile = file(releaseKeystorePath)
+    val hasReleaseKeystore = releaseKeystoreFile.exists()
+
     signingConfigs {
         create("release") {
-            storeFile = file("../release.keystore")
-            storePassword = "autovolume123"
-            keyAlias = "autovolume"
-            keyPassword = "autovolume123"
+            storeFile = releaseKeystoreFile
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "autovolume123"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "autovolume"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "autovolume123"
         }
     }
 
@@ -40,7 +45,13 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            // 缺少 release 密钥时回退到 debug 签名，保证 CI 在只有源码时也能打包。
+            signingConfig = if (hasReleaseKeystore ||
+                System.getenv("KEYSTORE_PASSWORD") != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

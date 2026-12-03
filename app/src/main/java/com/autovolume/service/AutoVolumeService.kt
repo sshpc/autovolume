@@ -77,7 +77,18 @@ class AutoVolumeService : Service() {
             val intent = Intent(context, AutoVolumeService::class.java).apply {
                 action = ACTION_START
             }
-            context.startForegroundService(intent)
+            // Android 14+ 在后台启动前台服务有严格限制；从后台调用时
+            // startForegroundService 可能抛异常，回退到 startService 避免闪退。
+            try {
+                context.startForegroundService(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "startForegroundService 失败，回退到 startService", e)
+                try {
+                    context.startService(intent)
+                } catch (e2: Exception) {
+                    Log.e(TAG, "启动服务失败", e2)
+                }
+            }
         }
 
         fun stop(context: Context) {
@@ -148,9 +159,9 @@ class AutoVolumeService : Service() {
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
         Log.w(TAG, "前台服务超时: startId=$startId, fgsType=$fgsType")
-        // 保存当前状态，以便用户手动重启
+        // 服务被系统停止，标记状态为未运行，以便用户手动重启
         serviceScope.launch {
-            settingsDataStore.updateServiceWasRunning(true)
+            settingsDataStore.updateServiceWasRunning(false)
         }
         stopSelf()
     }

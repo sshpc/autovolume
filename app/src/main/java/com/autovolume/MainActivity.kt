@@ -114,9 +114,12 @@ fun AutoVolumeAppContent(
                 headsetType = headsetType,
                 profileNames = profileNames,
                 currentProfileName = currentProfileName,
-                onToggleService = {
-                    if (!hasAudioPermission.value) onRequestPermissions()
-                    else viewModel.toggleService()
+                onToggleService = { enabled ->
+                    if (enabled && !hasAudioPermission.value) {
+                        onRequestPermissions()
+                    } else {
+                        viewModel.toggleService(enabled)
+                    }
                 },
                 onToggleEnabled = { viewModel.updateIsEnabled(it) },
                 onRunModeChange = { viewModel.updateRunMode(it) },

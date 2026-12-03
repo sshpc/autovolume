@@ -135,12 +135,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ==================== 服务控制 ====================
 
-    fun toggleService() {
+    fun toggleService(enabled: Boolean) {
         val context = getApplication<Application>()
-        if (isServiceRunning.value) {
-            AutoVolumeService.stop(context)
-        } else {
+        // 直接使用传入的用户意图，避免依赖 isServiceRunning 的异步状态导致连点错乱。
+        if (enabled) {
             AutoVolumeService.start(context)
+        } else {
+            AutoVolumeService.stop(context)
         }
     }
 
