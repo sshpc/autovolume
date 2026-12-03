@@ -24,16 +24,21 @@ android {
 
     // 签名配置：优先使用环境变量/CI Secrets，否则使用本地 release.keystore。
     // 若两者都没有，release 构建回退到 debug 签名，保证 CI 在缺少密钥时仍能打包。
-    val releaseKeystorePath = System.getenv("KEYSTORE_FILE") ?: "../release.keystore"
+    // GitHub Actions 未配置的 Secrets 会变成空字符串，必须视为未设置，
+    // 否则 file("") 会解析成项目目录并误判为密钥存在，导致 release 签名失败。
+    fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+
+    val releaseKeystorePath = env("KEYSTORE_FILE") ?: "../release.keystore"
     val releaseKeystoreFile = file(releaseKeystorePath)
-    val hasReleaseKeystore = releaseKeystoreFile.exists()
+    val hasReleaseKeystore = releaseKeystoreFile.isFile
+    val hasReleaseSecrets = env("KEYSTORE_PASSWORD") != null || env("KEY_ALIAS") != null
 
     signingConfigs {
         create("release") {
             storeFile = releaseKeystoreFile
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "autovolume123"
-            keyAlias = System.getenv("KEY_ALIAS") ?: "autovolume"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: "autovolume123"
+            storePassword = env("KEYSTORE_PASSWORD") ?: "autovolume123"
+            keyAlias = env("KEY_ALIAS") ?: "autovolume"
+            keyPassword = env("KEY_PASSWORD") ?: "autovolume123"
         }
     }
 
@@ -46,8 +51,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             // 缺少 release 密钥时回退到 debug 签名，保证 CI 在只有源码时也能打包。
-            signingConfig = if (hasReleaseKeystore ||
-                System.getenv("KEYSTORE_PASSWORD") != null) {
+            signingConfig = if (hasReleaseKeystore && hasReleaseSecrets) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
