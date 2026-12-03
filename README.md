@@ -52,10 +52,44 @@ app/src/main/java/com/autovolume/
 
 ## 编译运行
 
+### Android Studio
+
 1. 用 Android Studio 打开 `AutoVolume` 目录
 2. 等待 Gradle Sync 完成
 3. 连接手机或启动模拟器
 4. 点击 Run ▶️
+
+### 命令行
+
+```bash
+./gradlew testDebugUnitTest      # 单元测试
+./gradlew assembleDebug          # Debug APK（仅 arm64-v8a）
+./gradlew assembleRelease        # Release APK
+```
+
+APK 输出目录：`app/build/outputs/apk/{debug,release}/`
+
+### Release 签名
+
+Release 构建优先使用以下环境变量（适合 CI）：
+
+| 变量 | 说明 |
+|------|------|
+| `KEYSTORE_FILE` |  keystore 文件路径 |
+| `KEYSTORE_PASSWORD` |  store 密码 |
+| `KEY_ALIAS` |  密钥别名 |
+| `KEY_PASSWORD` |  密钥密码 |
+
+未配置时回退到项目根目录的 `release.keystore`；若该文件也不存在，
+CI 环境会回退到 debug 签名以保证可打包（**本地正式发布请务必配置真实密钥**）。
+
+## 持续集成
+
+`.github/workflows/android.yml` 在 push / tag / PR 时自动执行单元测试并构建 Release APK：
+
+- 构建产物作为 Actions Artifact 上传（`autovolume-arm64-v8a-release`）
+- 推送 `v*` 或数字 tag 时自动创建 GitHub Release 并附带 APK
+- 如需使用正式签名，请在仓库 Settings → Secrets and variables → Actions 中配置上表中的 4 个密钥
 
 ## 使用说明
 
